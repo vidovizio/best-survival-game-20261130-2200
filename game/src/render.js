@@ -4,9 +4,10 @@
 console.log('render.js loaded');
 
 import {
-  WORLD, VIEWPORT, PLAYER, DAY_NIGHT, RESOURCE, BUILDING, ITEMS, WRAITH, PARTICLE, PALETTE, UI, SCREEN,
+  WORLD, VIEWPORT, PLAYER, DAY_NIGHT, RESOURCE, BUILDING, ITEMS, WRAITH, PARTICLE, PALETTE, UI, SCREEN, STAR,
 } from './config.js';
 import { KIND, EVENT } from './world.js';
+import { createRandom } from './random.js';
 
 /** Camera state. */
 function createCamera() {
@@ -35,6 +36,23 @@ export function createRenderer(canvas) {
   const dayLabel = cachedLabel('Day ');
   const healthLabel = cachedLabel('HP: ');
   const hungerLabel = cachedLabel('Hunger: ');
+
+  // Star field (initialized once with fixed seed for consistency)
+  let stars = null;
+  function initStars() {
+    if (stars) return;
+    const rand = createRandom(0xDEADBEEF);
+    stars = [];
+    for (let i = 0; i < STAR.count; i++) {
+      stars.push({
+        x: rand() * VIEWPORT.width,
+        y: rand() * VIEWPORT.height * 0.6, // Upper 60% of screen (sky)
+        size: STAR.minSize + rand() * (STAR.maxSize - STAR.minSize),
+        phase: rand() * Math.PI * 2,
+        brightness: 0.4 + rand() * 0.6,
+      });
+    }
+  }
 
   function getFont(size) {
     if (!fonts.has(size)) fonts.set(size, `${size}px ${UI.font}`);
@@ -568,6 +586,27 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
+  /** Draw star field at night. */
+  function drawStars(darkness, gameTime) {
+    if (darkness <= 0.05) return; // Only show when night is approaching
+    initStars();
+    const alpha = Math.min(darkness * 1.5, 1); // Fade in with darkness
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    for (const star of stars) {
+      // Twinkle effect
+      const twinkle = Math.sin(gameTime * STAR.twinkleSpeed + star.phase) * 0.3 + 0.7;
+      const size = star.size * twinkle;
+      const starAlpha = star.brightness * twinkle;
+      ctx.globalAlpha = alpha * starAlpha;
+      ctx.fillStyle = STAR.color;
+      ctx.beginPath();
+      ctx.arc(star.x, star.y, size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   /** Draw HUD. */
   function drawHUD(state) {
     const p = state.player;
@@ -834,6 +873,9 @@ export function createRenderer(canvas) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = PALETTE.backdrop;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw star field (screen-space, behind world)
+    drawStars(state.dayNight.darkness, state.gameTime);
 
     // Transform to viewport coordinates
     ctx.setTransform(camera.scale, 0, 0, camera.scale, camera.viewX - camera.x * camera.scale, camera.viewY - camera.y * camera.scale);

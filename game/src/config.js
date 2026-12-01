@@ -79,6 +79,15 @@ export const WRAITH = {
   eyeColor: '#ff3366',
 };
 
+/** Star field for night atmosphere. */
+export const STAR = {
+  count: 120,
+  minSize: 0.5,
+  maxSize: 2.0,
+  twinkleSpeed: 0.8,
+  color: '#f0e8d8',
+};
+
 /** Particle system. */
 export const PARTICLE = {
   maxParticles: 200,
